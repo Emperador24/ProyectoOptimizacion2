@@ -3,7 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # =========================
-# FUNCIÓN PARA CONVERTIR A MINUTOS (ROBUSTA)
+# FUNCIÓN ROBUSTA → MINUTOS
 # =========================
 
 def convertir_a_minutos(x):
@@ -31,7 +31,7 @@ def convertir_a_minutos(x):
 
 
 # =========================
-# PROCESAR CADA HOJA
+# PROCESAR HOJA
 # =========================
 
 def procesar_hoja(df):
@@ -51,7 +51,23 @@ def procesar_hoja(df):
 
 
 # =========================
-# CARGAR ARCHIVO (2 HOJAS)
+# FUNCIÓN TASAS
+# =========================
+
+def obtener_tasas(df, mu_manual=None):
+    interarrivals = np.diff(df["llegada"])
+    lam = 1 / np.mean(interarrivals)
+
+    if mu_manual is not None:
+        mu = mu_manual
+    else:
+        mu = 1 / np.mean(df["servicio"])
+
+    return lam, mu
+
+
+# =========================
+# CARGAR ARCHIVO
 # =========================
 
 archivo = "plantilla_teoria_colas.xlsx"
@@ -60,14 +76,38 @@ df_baja = procesar_hoja(pd.read_excel(archivo, sheet_name=0))
 df_alta = procesar_hoja(pd.read_excel(archivo, sheet_name=1))
 
 # =========================
-# FUNCIÓN λ y μ
+# VALORES μ
 # =========================
 
-def obtener_tasas(df):
-    interarrivals = np.diff(df["llegada"])
-    lam = 1 / np.mean(interarrivals)
-    mu = 1 / np.mean(df["servicio"])
-    return lam, mu
+mu_dia1 = 0.552   # baja demanda
+mu_dia2 = 0.542   # alta demanda
+
+# =========================
+# CALCULAR TASAS
+# =========================
+
+lam1, mu1 = obtener_tasas(df_baja, mu_manual=mu_dia1)
+lam2, mu2 = obtener_tasas(df_alta, mu_manual=mu_dia2)
+
+rho1 = lam1 / mu1
+rho2 = lam2 / mu2
+
+# =========================
+# RESULTADOS
+# =========================
+
+print("\n=== DÍA 1 (BAJA DEMANDA) ===")
+print(f"λ: {lam1:.4f}")
+print(f"μ: {mu1:.4f}")
+print(f"ρ: {rho1:.2%}")
+print(f"Espera promedio: {df_baja['espera'].mean():.2f} min")
+
+print("\n=== DÍA 2 (ALTA DEMANDA) ===")
+print(f"λ: {lam2:.4f}")
+print(f"μ: {mu2:.4f}")
+print(f"ρ: {rho2:.2%}")
+print(f"Espera promedio: {df_alta['espera'].mean():.2f} min")
+
 
 # =========================
 # 1. CLIENTES EN COLA VS TIEMPO
@@ -96,14 +136,13 @@ plt.legend()
 plt.grid()
 plt.show()
 
-# =========================
-# 2. UTILIZACIÓN vs CAJERAS (CON ZONA IDEAL)
-# =========================
 
-lam, mu = obtener_tasas(df_alta)
+# =========================
+# 2. UTILIZACIÓN vs CAJERAS
+# =========================
 
 cajeras = np.arange(1, 11)
-rho_vals = lam / (cajeras * mu)
+rho_vals = lam2 / (cajeras * mu2)
 
 plt.figure(figsize=(10,5))
 
@@ -123,8 +162,9 @@ plt.ylabel("Utilización (ρ)")
 plt.grid()
 plt.show()
 
+
 # =========================
-# 3. DISTRIBUCIÓN ACUMULADA (CDF)
+# 3. DISTRIBUCIÓN ACUMULADA
 # =========================
 
 def cdf(data):
@@ -139,14 +179,15 @@ plt.figure(figsize=(10,5))
 plt.plot(x1, y1, label="Baja demanda")
 plt.plot(x2, y2, label="Alta demanda")
 plt.title("Distribución acumulada del tiempo de espera")
-plt.xlabel("Tiempo de espera (min)")
+plt.xlabel("Tiempo (min)")
 plt.ylabel("Probabilidad acumulada")
 plt.legend()
 plt.grid()
 plt.show()
 
+
 # =========================
-# 4. TIEMPO PROMEDIO DE ESPERA
+# 4. TIEMPO PROMEDIO
 # =========================
 
 esperas = [df_baja["espera"].mean(), df_alta["espera"].mean()]
@@ -157,6 +198,7 @@ plt.title("Tiempo promedio de espera")
 plt.ylabel("Minutos")
 plt.show()
 
+
 # =========================
 # 5. SLIDER INTERACTIVO
 # =========================
@@ -165,11 +207,9 @@ try:
     from ipywidgets import interact
 
     def grafica_utilizacion(cajeras):
-        lam, mu = obtener_tasas(df_alta)
-        rho = lam / (cajeras * mu)
+        rho = lam2 / (cajeras * mu2)
 
         plt.figure(figsize=(8,5))
-
         plt.scatter(cajeras, rho)
 
         plt.axhline(y=1, linestyle='--')
@@ -188,4 +228,4 @@ try:
     interact(grafica_utilizacion, cajeras=(1,10))
 
 except:
-    print("\n(El slider solo funciona en Jupyter Notebook)")
+    print("\n(Slider disponible solo en Jupyter)")
